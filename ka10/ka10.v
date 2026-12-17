@@ -602,7 +602,8 @@ module ka10(
 	wire at1_D, at2_D, at3_D, at6_D;
 	dly90ns a_dly1(.clk(clk), .reset(reset),
 		.in(at1), .p(at1_D));
-	dly90ns a_dly2(.clk(clk), .reset(reset),
+	// KA10-0-IA: B311 1S30, 165 ns (DEC-10-HMBB-D, p. 83).
+	dly165ns a_dly2(.clk(clk), .reset(reset),
 		.in(at2), .p(at2_D));
 	dly90ns a_dly3(.clk(clk), .reset(reset),
 		.in(at3), .p(at3_D));
@@ -743,16 +744,27 @@ module ka10(
 		ir_idiv | ir_fsb | iot_blk |
 		ir_dfn | ir_fdv_NOT_l | ir_jffo;
 	wire e_long_OR_st_inh = e_long | st_inh;
-	wire et0;
+	wire et0, et0a, et0b, et0c, et0d, et0e, et0f, et0h;
 	wire et0_del, et0_dela;
-	wire et1;
-	wire et2;
+	wire et1, et1a, et1b, et1c;
+	wire et2, et2a, et2b, et2c;
 	wire et2b_del;
 
 	pa e_pa1(.clk(clk), .reset(reset),
 		.in(ft9_D1 & ~ef0_long |
 		    ft9_D2 & ef0_long),
 		.p(et0));
+	// KA10-0-E: distributed ET0A amplifier B611 1F19.
+	pa e_pa0a(.clk(clk), .reset(reset), .in(et0), .p(et0a));
+	// ET0C (B611 1K25) is parallel to ET0A at 50 MHz.
+	assign et0c = et0a;
+	// Parallel B611 1K25 (D) and 1R26 (H), drawing E.
+	assign et0d = et0a;
+	assign et0h = et0a;
+	// Parallel B611 outputs on E: B (1K05), E (1M10), F (1S32).
+	assign et0b = et0a;
+	assign et0e = et0a;
+	assign et0f = et0a;
 	pa e_pa2(.clk(clk), .reset(reset),
 		.in(et0_del & e_long),
 		.p(et1));
@@ -760,11 +772,19 @@ module ka10(
 		.in(et1_D),
 		.p(et2));
 
+	// KA10-0-E: parallel B611 fanout, one clock per amplifier.
+	pa e_pa1a(.clk(clk), .reset(reset), .in(et1), .p(et1a));
+	assign et1b = et1a;
+	assign et1c = et1a;
+	pa e_pa2a(.clk(clk), .reset(reset), .in(et2), .p(et2a));
+	assign et2b = et2a;
+	assign et2c = et2a;
+
 	wire et1_D;
 	dly140ns e_dly1(.clk(clk), .reset(reset), .in(et0), .p(et0_del));
-	dly165ns e_dly2(.clk(clk), .reset(reset), .in(et0), .p(et0_dela));
+	dly165ns e_dly2(.clk(clk), .reset(reset), .in(et0a), .p(et0_dela));
 	dly215ns e_dly3(.clk(clk), .reset(reset), .in(et1), .p(et1_D));
-	dly90ns e_dly4(.clk(clk), .reset(reset), .in(et2), .p(et2b_del));
+	dly90ns e_dly4(.clk(clk), .reset(reset), .in(et2b), .p(et2b_del));
 
 	always @(posedge clk) begin
 		if(mr_start | it1) begin
@@ -832,7 +852,7 @@ module ka10(
 		.in(iot_t4 & ~iot_consx |
 		    iot_t5 |
 		    blt_t3 & pi_rq |
-		    et2 & ir_jffo & ~jffo_cycle |
+		    et2b_del & ir_jffo & ~jffo_cycle |
 		    jffo_t1_del & ~jffo_cycle |
 		    sct4 & sr_op |
 		    lbt1 | dbt5 |
@@ -847,11 +867,13 @@ module ka10(
 		    et0_del & ~e_long_OR_st_inh |
 		    st0_D),
 		.p(st1));
+	// KA10-0-S1: DST7 enters ST1A; ST9 follows B311 1R13 (90 ns).
 	pa s_pa3(.clk(clk), .reset(reset),
 		.in(st1 & ex_pi_sync & sac_inh_OR_fm_en &
 		          ~sce_OR_fce_pse & ~sar_ne_br_OR_sac2 |
 		    blt_t2 |
-		    mc_rst1 & byf4 & ir_ibp),
+		    mc_rst1 & byf4 & ir_ibp |
+		    dst7),
 		.p(st1a));
 	pa s_pa4(.clk(clk), .reset(reset),
 		.in(mc_rst1 & sf1 |
@@ -877,18 +899,17 @@ module ka10(
 	pa s_pa10(.clk(clk), .reset(reset),
 		.in(st1 & ~ex_pi_sync & sac_inh_OR_fm_en &
 		          ~sce_OR_fce_pse & ~sar_ne_br_OR_sac2 |
-		    st1a |
+		    st1a_D |
 		    st2 & ~sce_OR_fce_pse & ~sar_ne_br_OR_sac2 |
 		    st6a & ~sac2 |
 		    st8 & mc_fm_en |
 		    mc_rst1 & sf8 |
-		    mc_illeg_adr_del & ~if0 |
-		    dst7),
+		    mc_illeg_adr_del & ~if0),
 		.p(st9));
 
-	wire st0_D, st1_D, st7_D;
+	wire st0_D, st1a_D, st7_D;
 	dly90ns s_dly1(.clk(clk), .reset(reset), .in(st0), .p(st0_D));
-	dly90ns s_dly2(.clk(clk), .reset(reset), .in(st1), .p(st1_D));
+	dly90ns s_dly2(.clk(clk), .reset(reset), .in(st1a), .p(st1a_D));
 	dly115ns s_dly3(.clk(clk), .reset(reset), .in(st7), .p(st7_D));
 
 	always @(posedge clk) begin
@@ -1043,7 +1064,7 @@ if(pih)
 		if(et0 & ex_non_rel_uuo)
 			ex_ill_op <= 1;
 		if(et0_del & ar_fm_pcJ_et0 |
-		   et0 & iot_blk)
+		   et0e & iot_blk)
 			ex_ill_op <= 0;
 
 		if(arf_flags_fm_brJ) begin
@@ -1053,7 +1074,7 @@ if(pih)
 				ex_iot_user <= 1;
 		end
 		if(arf_flags_fm_brJ & br[5] |
-		   et0 & ir_jrst & ir[12])
+		   et0e & ir_jrst & ir[12])
 			ex_mode_sync <= 1;
 	end
 
@@ -1124,8 +1145,8 @@ if(pih)
 	wire cpa_status = bio_cpa_sel & iob_status;
 
 	wire cpa_pdl_ov_set =
-		et0 & (ir_push | ir_pushj) & ad_cry[0] |
-		et0 & ir_pops & ~ad_cry[0];
+		et0f & (ir_push | ir_pushj) & ad_cry[0] |
+		et0f & ir_pops & ~ad_cry[0];
 	wire cpa_cono_set = iot_cono_set & bio_cpa_sel;
 
 	wire [18:35] cpa_iob = {
@@ -1199,9 +1220,9 @@ if(pih)
 	reg [0:35] mq;
 	wire mq_clr = mr_clr | ft6 | nrt7;
 	wire mq_fm_adJ =
-		et0 & mq_fm_adJ_et0 |
-		et1 & (ir_idiv | jffo_f1) |
-		et2 & ir_blt |
+		et0d & mq_fm_adJ_et0 |
+		et1c & (ir_idiv | jffo_f1) |
+		et2c & ir_blt |
 		ft4 | ft7 | ft4a |
 		dbt2 |
 		mst0 |
@@ -1211,7 +1232,7 @@ if(pih)
 		nlt1 | nlt4 |
 		fdt13;
 	wire mq_sh_lt =
-		et2 & ir_idiv |
+		et2c & ir_idiv |
 		jffo_t1 |
 		sct3 & (sr_go_left | db_byte_dep | dsf1 | byf4) |
 		div_t4 |
@@ -1280,7 +1301,7 @@ if(pih)
 	/* AR */
 	reg [0:35] ar;
 	wire ar_clr =	// this signal isn't explicitly named
-		et0 & (iot_datai | iot_coni | iot_consx) |
+		et0c & (iot_datai | iot_coni | iot_consx) |
 		mc_rd_rq_pulse |
 		mc_rdwr_rq_pulse |
 		kt1 | at1 |
@@ -1292,18 +1313,18 @@ if(pih)
 		fdt12 & ~ar0_eq_scad0;
 	wire arlt_clr =
 		ar_clr |
-		et0 & hwt_arlt_clr_et0 |
-		et1 & ir_idiv |
+		et0c & hwt_arlt_clr_et0 |
+		et1b & ir_idiv |
 		at3 |
 		blt_t1;
 	wire arrt_clr =
 		ar_clr |
-		et1 & ir_idiv |
-		et0 & hwt_arrt_clr_et0;
+		et1b & ir_idiv |
+		et0c & hwt_arrt_clr_et0;
 	wire ar_sh_lt =
 		sct3 & (db_byte_dep | sr_go_left | dsf1) |
 		nrt2 |
-		et2 & ir_idiv;	// later addition
+		et2c & ir_idiv;	// later addition
 	wire ar_sh_rt =
 		sct3 & (lb_byte_load | sr_go_right | msf1 | faf1) |
 		nrt10 | nlt2 |
@@ -1313,13 +1334,13 @@ if(pih)
 		kt2 & key_dep_OR_dep_nxt_OR_exe |
 		iot_t3 & bio_cpa_sel & iob_datai;
 	wire ar_fm_pcJ =
-		et0 & ar_fm_pcJ_et0 |
-		et1 & ir_jsa |
+		et0h & ar_fm_pcJ_et0 |
+		et1a & ir_jsa |
 		knt1 |
 		knt3;
 	wire arrt_fm_pcJ = ar_fm_pcJ;
-	wire arlt_fm_ir1 = et0 & ir_uuo;
-	wire arlt_fm_flagsJ = et0 & ar_fm_flags_et0;
+	wire arlt_fm_ir1 = et0c & ir_uuo;
+	wire arlt_fm_flagsJ = et0c & ar_fm_flags_et0;
 	wire ar_fm_fm1 =
 		at2 & mc_fm_en |
 		ft3 & mc_fm_en |
@@ -1330,14 +1351,14 @@ if(pih)
 	wire ar_swap = ft6 | ft8;
 	wire arlt_fm_arrtJ =
 		ar_swap |
-		et0 & arlt_fm_arrt_et0 |
-		et1 & arlt_fm_arrt_et1 |
-		et2 & ar_swap_et2;
+		et0d & arlt_fm_arrt_et0 |
+		et1a & arlt_fm_arrt_et1 |
+		et2c & ar_swap_et2;
 	wire arrt_fm_arltJ =
 		ar_swap |
-		et0 & arrt_fm_arlt_et0 |
-		et1 & arrt_fm_arlt_et1 |
-		et2 & ar_swap_et2;
+		et0d & arrt_fm_arlt_et0 |
+		et1a & arrt_fm_arlt_et1 |
+		et2c & ar_swap_et2;
 	wire ar_fm_adJ =
 		st2 & sar_ne_br |
 		byt2 |
@@ -1354,22 +1375,22 @@ if(pih)
 		fdt14;
 	wire arlt_fm_adJ =
 		ar_fm_adJ |
-		et0 & arlt_fm_adJ_et0 |
-		et1 & arlt_fm_adJ_et1;
+		et0d & arlt_fm_adJ_et0 |
+		et1a & arlt_fm_adJ_et1;
 	wire arrt_fm_adJ =
 		ar_fm_adJ |
-		et0 & arrt_fm_adJ_et0 |
-		et1 & arrt_fm_adJ_et1 |
+		et0d & arrt_fm_adJ_et0 |
+		et1a & arrt_fm_adJ_et1 |
 		at3 & af2 |
 		jffo_t1;
 	wire ar_fm_ad0 =
-		et0 & ar_fm_ad0_et0 |
-		et1 & ar_fm_ad0_et1 |
-		et2 & ar_fm_adJ_et2;
+		et0d & ar_fm_ad0_et0 |
+		et1a & ar_fm_ad0_et1 |
+		et2a & ar_fm_adJ_et2;
 	wire ar_fm_ad1 =
-		et0 & ar_fm_ad1_et0 |
-		et1 & ar_fm_ad1_et1 |
-		et2 & ar_fm_adJ_et2 |
+		et0d & ar_fm_ad1_et0 |
+		et1a & ar_fm_ad1_et1 |
+		et2a & ar_fm_adJ_et2 |
 		dbt5;
 	wire arlt_fm_ad0 = arlt_fm_adJ | ar_fm_ad0;
 	wire arlt_fm_ad1 = arlt_fm_adJ | ar_fm_ad1;
@@ -1389,28 +1410,28 @@ if(pih)
 		fdt11;
 	wire ar_fm_mq0 =
 		ar_fm_mqJ |
-		et0 & ir_pops |
-		et1 & ar_fm_mqJ_et1 |
-		et2 & ar_fm_mqJ_et2 |
+		et0h & ir_pops |
+		et1a & ar_fm_mqJ_et1 |
+		et2c & ar_fm_mqJ_et2 |
 		lbt1 |
 		dbt4;
 	wire ar_fm_mq1 =
 		ar_fm_mqJ |
-		et0 & ir_pops |
-		et1 & ar_fm_mqJ_et1 |
-		et2 & ar_fm_mqJ_et2;
+		et0h & ir_pops |
+		et1a & ar_fm_mqJ_et1 |
+		et2c & ar_fm_mqJ_et2;
 	wire arlt_fm_mq0 = ar_fm_mq0;
 	wire arlt_fm_mq1 = ar_fm_mq1;
 	wire arrt_fm_mq0 = ar_fm_mq0 | blt_t1;
 	wire arrt_fm_mq1 = ar_fm_mq1 | blt_t1;
 	wire ar0_5_fm_scad3_8J = byt4;
 	wire ar1_8_fm_scad1_8J =
-		et1 & ir_dfn |
+		et1b & ir_dfn |
 		nrt5 |
 		nlt3 & ad[9:35] != 0 |
 		fdt12 & ar0_eq_scad0 & ~ad_eq_0;
 	wire ar1_8_fm_ar0J =
-		et1 & ir_fsc |
+		et1b & ir_fsc |
 		fpt3 |
 		fat5;
 	wire ari_dfn_clr = ir_dfn & ~scad[0];
@@ -1476,11 +1497,11 @@ if(pih)
 			ar <= { ar0_sh_lt_inp, ad[2:35], ar35_sh_lt_inp };
 		if(ar_sh_rt)
 			ar <= { ar0_sh_rt_inp, ad[0:34] };
-		if(arlt_fm_flagsJ) begin
-			ar[0:6] <= { ar_ov_flag, ar_cry0_flag, ar_cry1_flag, ar_fov,
-				byf6, ex_user, ex_iot_user };
-			ar[11:12] <= { ar_fxu, ar_dck };
-		end
+		// DEC-10-HGAA-D section 2.9: all unused bits of the
+		// saved PC flag half are clear, including the I/X field.
+		if(arlt_fm_flagsJ)
+			ar[0:17] <= { ar_ov_flag, ar_cry0_flag, ar_cry1_flag, ar_fov,
+				byf6, ex_user, ex_iot_user, 4'b0, ar_fxu, ar_dck, 5'b0 };
 		if(arrt_fm_pcJ)
 			ar[18:35] <= pc;
 		for(i = 0; i < 18; i = i+1) begin
@@ -1531,10 +1552,10 @@ if(pih)
 	reg ar_fxu_hold;	// later addition
 	wire ar_ov_cond = ad_cry[0] ^ ad_cry[1];
 	wire ar0_XOR_ar1 = ar[0] ^ ar[1];
-	wire arf_flags_fm_brJ = et0 & ir_jrst & ir[11];
-	wire ar_jfcl_clr = et0 & ir_jfcl;
+	wire arf_flags_fm_brJ = et0h & ir_jrst & ir[11];
+	wire ar_jfcl_clr = et0h & ir_jfcl;
 	wire arf_cry_stb =
-		et0 & (ir_as | ir_3xx & ir[3] | ar_fm_adJ_et0 & ir_21x);
+		et0h & (ir_as | ir_3xx & ir[3] | ar_fm_adJ_et0 & ir_21x);
 	wire ar_ov_set =
 		mpt2 & ad[0] & mpf2 |
 		mpt4 & ~ad_eq_0 |
@@ -1596,14 +1617,14 @@ if(pih)
 	reg [0:35] br;
 	wire br_fm_ar0 =
 		br_fm_arJ |
-		et1 & ir_test |
+		et1c & ir_test |
 		iot_t4 & iot_consx |
 		dbt3;
 	wire br_fm_ar1 = br_fm_arJ;
 	wire br_fm_arJ =
-		et0 & br_fm_arJ_et0 |
-		et1 & br_fm_arJ_et1 |
-		et2 & ir_dfn |
+		et0d & br_fm_arJ_et0 |
+		et1c & br_fm_arJ_et1 |
+		et2c & ir_dfn |
 		at1 | at3 |
 		ft1a & ~ir_jrst |
 		dbt2 |
@@ -1658,9 +1679,9 @@ if(pih)
 
 	wire ad_ar_p_en_clr =
 		ft9 & ~ad_ar_p_en_ft9 |
-		et0 & ad_br_p_only_en_et0 |
-		et1 & ir_test |
-		et2 & ~st_inh |
+		et0d & ad_br_p_only_en_et0 |
+		et1a & ir_test |
+		et2a & ~st_inh |
 		st0 |
 		dbt1 |
 		dst4 & dsf7 |
@@ -1668,7 +1689,7 @@ if(pih)
 		fdt7 | fdt13;
 	wire ad_ar_p_en_set =
 		mr_clr |
-		et0 & ir_idiv |
+		et0d & ir_idiv |
 		sct0 |
 		div_t1 |
 		dst1 |
@@ -1677,9 +1698,9 @@ if(pih)
 		fat4 |
 		fdt1 | fdt8;
 	wire ad_ar_m_en_clr =
-		et0 & ad_br_p_only_en_et0 |
-		et0 & ir_idiv |
-		et2 & ~st_inh |
+		et0d & ad_br_p_only_en_et0 |
+		et0d & ir_idiv |
+		et2a & ~st_inh |
 		st0 |
 		sct0 |
 		dbt3 |
@@ -1689,7 +1710,7 @@ if(pih)
 		fdt8;
 	wire ad_ar_m_en_set =
 		ft9 & ad_ar_m_en_ft9 |
-		et1 & ir_boole |
+		et1a & ir_boole |
 		dbt2 |
 		dst4 & dsf7 |
 		dst5 & ir[1] |
@@ -1697,7 +1718,7 @@ if(pih)
 
 	wire ad_br_p_en_clr =
 		at3 |
-		et1 & ir_boole |
+		et1a & ir_boole |
 		sct3 & ~ad_md_p |
 		dbt2 |
 		mst1 |
@@ -1710,9 +1731,9 @@ if(pih)
 	wire ad_br_p_en_set =
 		mr_clr | at4 |
 		ft9 & ad_br_p_en_ft9 |
-		et0 & ad_br_p_only_en_et0 |
-		et1 & ir_test |
-		et2 & ~st_inh |
+		et0d & ad_br_p_only_en_et0 |
+		et1a & ir_test |
+		et2a & ~st_inh |
 		st0 |
 		iot_t3 |
 		sct3 & ad_md_p |
@@ -1726,9 +1747,9 @@ if(pih)
 		fdt13;
 	wire ad_br_m_en_clr =
 		mr_clr |
-		et0 & ad_br_p_only_en_et0 |
-		et1 & (ir_boole | ir_test) |
-		et2 & ~st_inh |
+		et0d & ad_br_p_only_en_et0 |
+		et1a & (ir_boole | ir_test) |
+		et2a & ~st_inh |
 		st0 |
 		blt_t3 |
 		sct3 & ~ad_md_m |
@@ -1749,14 +1770,14 @@ if(pih)
 		fdt1 & ~br[0];
 
 	wire ad_clr = mr_clr | dst1;
-	wire ad_cry_ins_clr = et1 | st0;
+	wire ad_cry_ins_clr = et1b | st0;
 	wire ad_cry_ins_set =
 		ft9 & ad_cry_ins_ft9 |
 		mpt3 & ar[0];
 	wire ad_cry36_clr =
-		et0 & (ir_idiv | ad_br_p_only_en_et0) |
-		et0 & ir_dfn & ad[9:35] != 0 |
-		et2 & ~st_inh |
+		et0d & (ir_idiv | ad_br_p_only_en_et0) |
+		et0c & ir_dfn & ad[9:35] != 0 |
+		et2a & ~st_inh |
 		st0 |
 		blt_t1 |
 		sct3 & ~ad_md_m |
@@ -1772,7 +1793,7 @@ if(pih)
 		fdt2 | fdt8;
 	wire ad_cry36_set =
 		ft9 & ad_cry36_ft9 |
-		et1 & jffo_f1 |
+		et1b & jffo_f1 |
 		sct3 & ad_md_m |
 		mst1 & mq[35] |
 		div_t0 & ar[0] |
@@ -1854,11 +1875,11 @@ if(pih)
 			ad_cry_36 <= 0;
 		if(ad_cry36_set)
 			ad_cry_36 <= 1;
-		if(et0 & ~ir_blt | et2)
+		if(et0c & ~ir_blt | et2a)
 			ad_p1_lh <= 0;
 		if(ft9 & ad_inc_both_ft9)
 			ad_p1_lh <= 1;
-		if(et0)
+		if(et0c)
 			ad_m1_lh <= 0;
 		if(ft9 & ir_pops)
 			ad_m1_lh <= 1;
@@ -1893,16 +1914,16 @@ if(pih)
 		ir[6] & ~ad_eq_0 & ~ad_cond;	// A, GE, N, G; signed >
 
 	wire pc_fm_ma =
-		et0 & (pc_set_et0 | ir_jumps & (pc_cond_r | pc_cond_p)) |
-		et2 & (ir_popj | ir_jra) |
+		et0h & (pc_set_et0 | ir_jumps & (pc_cond_r | pc_cond_p)) |
+		et2b & (ir_popj | ir_jra) |
 		knt1 |
 		knt3 |
 		kt3 & key_start;
 	wire pc_inc =
-		et0 & ir_skips & (pc_cond_p | pc_cond_r) |
-		et0 & ir_cax & (pc_cond_p | pc_cond_q) |
-		et0 & iot_blk & ~pi_cyc & ~ad_cry[0] |
-		et2 & pc_inc_et2 |
+		et0h & ir_skips & (pc_cond_p | pc_cond_r) |
+		et0h & ir_cax & (pc_cond_p | pc_cond_q) |
+		et0h & iot_blk & ~pi_cyc & ~ad_cry[0] |
+		et2c & pc_inc_et2 |
 		ft9 & ~pc_inc_inh |
 		knt2 |
 		iot_t5 & (iot_conso & ~ad_eq_0 |
@@ -2119,7 +2140,9 @@ if(pih)
 		end
 		if(st1 & key_rim)
 			ir[12] <= 0;
-		if(et0 & iot_blk)
+		// Preserve BLK decoding through the distributed ET0 pulses
+		// that increment AR and sample carry; only then select DATA.
+		if(et0a & iot_blk)
 			ir[12] <= 1;
 		if(ir_rdi_setup) begin
 			ir[0:2] <= 3'o7;
@@ -2184,7 +2207,7 @@ if(pih)
 	always @(posedge clk) begin
 		if(mr_clr)
 			jffo_f1 <= 0;
-		if(et0 & ir_jffo & ~ad_eq_0)
+		if(et0a & ir_jffo & ~ad_eq_0)
 			jffo_f1 <= 1;
 	end
 
@@ -2212,7 +2235,7 @@ if(pih)
 	always @(posedge clk) begin
 		if(mr_clr | blt_t1)
 			bltf1 <= 0;
-		if(et2 & ir_blt)
+		if(et2b & ir_blt)
 			bltf1 <= 1;
 	end
 
@@ -2239,7 +2262,7 @@ if(pih)
 	wire dbt5;
 
 	pa by_pa1(.clk(clk), .reset(reset),
-		.in(et0 & byte_ptr_inc),
+		.in(et0b & byte_ptr_inc),
 		.p(byt1));
 	pa by_pa2(.clk(clk), .reset(reset),
 		.in(byt1_D & scad[0]),
@@ -2250,7 +2273,7 @@ if(pih)
 		    byt3_D),
 		.p(byt4));
 	pa by_pa5(.clk(clk), .reset(reset),
-		.in(et0 & byte_ptr_not_inc),
+		.in(et0b & byte_ptr_not_inc),
 		.p(byt6));
 	pa by_pa6(.clk(clk), .reset(reset),
 		.in(byt6_D | mc_rst1 & byf4 & ~ir_ibp),
@@ -2457,11 +2480,12 @@ if(pih)
 		fat4 |
 		fdt4 | fdt9;
 	wire sc_inc = sct1;
+	// KA10-0-SCC1/SCC2: use the documented distributed pulses.
 	wire sc_fm_scadJ =
 		srt1 |
 		byt7 |
-		et0 & (byf5 | ir_dfn) |
-		et2 & ir_fsc |
+		et0a & (byf5 | ir_dfn) |
+		et2a & ir_fsc |
 		nrt2 | nrt3 | nrt4 | nrt6 | nrt10 | nlt1 |
 		fpt1 | fpt2 |
 		fpt3 & ir[5] |
@@ -2469,11 +2493,11 @@ if(pih)
 		fat8 & br[0];
 	wire sc_fm_fe1 = fmt3 | fdt6;
 	wire sc_fm_ar0_5_1 = byt1 | byt7a;
-	wire sc_fm_br1 = et0 & (ir_fsc | sr_op);
+	wire sc_fm_br1 = et0c & (ir_fsc | sr_op);
 	wire sc_fm_ar0_8_1 = fpt0 | fat1 | fdt11;
 
 	wire sc_negate_setup =
-		et0 & sr_go_left |
+		et0a & sr_go_left |
 		byt7a |
 		fat2 & ~scad[0] & ar0_eq_br0;
 	wire scad_sc_inc_setup =
@@ -2488,17 +2512,17 @@ if(pih)
 		fat7;
 	wire scad_sc_p_br_setup =
 		ft9 & ir_dfn |
-		et0 & ir_fsc & ~ar[0] |
+		et0a & ir_fsc & ~ar[0] |
 		fat1 & ~ar0_eq_br0 |
 		fat6;
 	wire scad_sc_m_br_setup =
-		et0 & ir_fsc & ar[0] |
+		et0a & ir_fsc & ar[0] |
 		fat1 & ar0_eq_br0;
-	wire sc_md_setup = et0 & ir_md;
+	wire sc_md_setup = et0c & ir_md;
 	wire sc_fp_setup = fmt1 | fdt5;
 	wire scad_all_dis =
 		mr_clr |
-		et0 & ir_dfn |
+		et0a & ir_dfn |
 		nrt4 & ~ar[0] |
 		nlt2 |
 		fat2 & scad[0] & ar0_eq_br0;
@@ -2601,9 +2625,10 @@ if(pih)
 	wire sct4;
 	wire sct4_del;
 
-	pa sr_pa1(.clk(clk), .reset(reset), .in(et0_D & sr_go_left), .p(srt1));
+	pa sr_pa1(.clk(clk), .reset(reset), .in(et0a_sr_del & sr_go_left), .p(srt1));
+	// KA10-0-SCSR: direct ET0A for SC SBR, delayed ET0A for SRT1.
 	pa sc_pa2(.clk(clk), .reset(reset),
-		.in(et0_D & sc_sbr_et0 |
+		.in(et0a & sc_sbr_et0 |
 		    srt1 |
 		    byt7 |
 		    mst1 |
@@ -2625,13 +2650,18 @@ if(pih)
 		.in((sct0_D | sct3_D) & ~sc[0]),
 		.p(sct4));
 
-	wire et0_D;
+	wire et0a_sr_del;
 	wire sct0_D, sct2_D, sct3_D;
-	dly140ns sr_dly1(.clk(clk), .reset(reset), .in(et0), .p(et0_D));
+	dly140ns sr_dly1(.clk(clk), .reset(reset), .in(et0a), .p(et0a_sr_del));
 	dly165ns sc_dly1(.clk(clk), .reset(reset), .in(sct0), .p(sct0_D));
-	// TODO: adjust these two correctly
-	dly280ns sc_dly2(.clk(clk), .reset(reset), .in(sct2), .p(sct2_D));
-	dly150ns sc_dly3(.clk(clk), .reset(reset), .in(sct3), .p(sct3_D));
+	// KA10-0-SCSR: B312 settings specify complete loop periods,
+	// not line delays. Use the 1968 nominal timing domain, not the
+	// handwritten per-machine settings on the 1970 drawing.
+	// Nominal 150 ns ROT / 280 ns MUL loops:
+	// at 50 MHz, 120 + 2*20 = 160 ns (ROT),
+	// 100 + 120 + 3*20 = 280 ns (adjacent MUL transitions).
+	dly100ns sc_dly2(.clk(clk), .reset(reset), .in(sct2), .p(sct2_D));
+	dly120ns sc_dly3(.clk(clk), .reset(reset), .in(sct3), .p(sct3_D));
 	dly165ns sc_dly4(.clk(clk), .reset(reset), .in(sct4), .p(sct4_del));
 
 	always @(posedge clk) begin
@@ -2653,7 +2683,7 @@ if(pih)
 	wire mst1;
 
 	pa ms_pa1(.clk(clk), .reset(reset),
-		.in(et0 & ir_xmul |
+		.in(et0b & ir_xmul |
 		    fmt1_D),
 		.p(mst0));
 	pa ms_pa2(.clk(clk), .reset(reset), .in(mst0_D), .p(mst1));
@@ -2676,7 +2706,7 @@ if(pih)
 		end
 		if(mpt2)
 			mpf1 <= 0;
-		if(et0 & ir_xmul)
+		if(et0b & ir_xmul)
 			mpf1 <= 1;
 		if(mst0 & ar[0] & br[0])
 			mpf2 <= 1;
@@ -2708,21 +2738,21 @@ if(pih)
 	wire dsf7_XOR_br0 = dsf7 ^ br[0];
 
 	pa div_pa1(.clk(clk), .reset(reset),
-		.in(et0 & ir_div_OR_fdvl),
+		.in(et0a & ir_div_OR_fdvl),
 		.p(div_t0));
 	pa div_pa2(.clk(clk), .reset(reset),
-		.in(et2 & ir_idiv |
+		.in(et2b & ir_idiv |
 		    div_t4_del & ~ir_fdvl |
 		    fdt5),
 		.p(dst1));
 	pa div_pa3(.clk(clk), .reset(reset),
-		.in(et2 & ir_div_OR_fdvl & dsf7),
+		.in(et2b & ir_div_OR_fdvl & dsf7),
 		.p(div_t1));
 	pa div_pa4(.clk(clk), .reset(reset),
 		.in(div_t1_D),
 		.p(div_t3));
 	pa div_pa5(.clk(clk), .reset(reset),
-		.in(div_t3 | et2 & ir_div_OR_fdvl & ~dsf7),
+		.in(div_t3 | et2b & ir_div_OR_fdvl & ~dsf7),
 		.p(div_t4));
 	pa div_pa6(.clk(clk), .reset(reset),
 		.in(dst1_D & ad[0]),
@@ -2771,7 +2801,8 @@ if(pih)
 	wire nr_all_zero = ad_eq_0 & (mq[8:35] == 0 | ir_fdvx);
 	wire nr_normal = (ar[0] ^ ar[9]) | ad[9] & ad[10:35] == 0 | ir_ufa;
 	wire nr_sh_rt_cond = (ar[0] ^ ar[8]) | ad[9:35] == 0;
-	wire nr_round = ~nrf1 & ir[6] & mq[8] & (mq[9:35] != 0 & ~ar[0]);
+	// KA10-0-NRNL: B611 1D19 ORs the sticky bit and positive sign.
+	wire nr_round = ~nrf1 & ir[6] & mq[8] & (mq[9:35] != 0 | ~ar[0]);
 	wire nrt0;
 	wire nrt0_del;
 	wire nrt10;
@@ -2790,7 +2821,7 @@ if(pih)
 	wire nlt4;
 
 	pa pa_nrt1(.clk(clk), .reset(reset),
-		.in(et2 & ir_fsc |
+		.in(et2b & ir_fsc |
 		    nrt7 |
 		    fmt3 |
 		    fat8 |
@@ -2874,8 +2905,8 @@ if(pih)
 	wire fmt3;
 
 	pa fp_pa1(.clk(clk), .reset(reset),
-		.in(et0_del & ir_fdv_NOT_l |
-		    et0 & ir_fmp |
+		.in(et0_dela & ir_fdv_NOT_l |
+		    et0b & ir_fmp |
 		    div_t4_del & ir_fdvl),
 		.p(fpt0));
 	pa fp_pa2(.clk(clk), .reset(reset), .in(fpt0_D), .p(fpt1));
@@ -2960,11 +2991,11 @@ if(pih)
 		.in(fpt3_del & ir[5]),
 		.p(fdt1));
 	pa fd_pa2(.clk(clk), .reset(reset),
-		.in(fdt1_D & ~ar[0]),
+		.in(fdt1_D & ~ad[0]),
 		.p(fdt2));
 	pa fd_pa3(.clk(clk), .reset(reset), .in(fdt2_D), .p(fdt3));
 	pa fd_pa4(.clk(clk), .reset(reset),
-		.in(fdt1_D & ar[0] |
+		.in(fdt1_D & ad[0] |
 		    fdt3),
 		.p(fdt4));
 	pa fd_pa5(.clk(clk), .reset(reset), .in(fdt4_D), .p(fdt5));
@@ -3055,8 +3086,8 @@ if(pih)
 	wire ma18_31_eq_0 = ma[18:31] == 0;
 	wire ma_fm_arJ =
 		ft7 |
-		et1 & (ir_blt | ir_jra | ir_push | ir_popj | ir_jrst) |
-		et2 & br_fm_arJ_et1 |
+		et1c & (ir_blt | ir_jra | ir_push | ir_popj | ir_jrst) |
+		et2c & br_fm_arJ_et1 |
 		knt2 |
 		kt1 & key_next |
 		at4 |
@@ -3170,7 +3201,7 @@ if(pih)
 		.in(mc_fm_wr_rq |
 		    mc_rdwr_rs & mc_split_cyc_sync |
 		    kt3 & key_dep_OR_dep_nxt |
-		    et2 & ir_blt |
+		    et2c & ir_blt |
 		    st6),
 		.p(mc_wr_rq_pulse));
 	pa mc_pa3(.clk(clk), .reset(reset),
