@@ -3283,20 +3283,20 @@ if(pih)	// HACK so it can be set from testbench
 		end
 
 `ifdef FIX_USER_IOT
-		// 20 and 21 seem to be flipped
-		// IO reset seems to reset it too
-		if(cpa_cono_set & iob[20] | iobus_iob_reset)
+		// Retain the I/O reset and flag restore diagnostic fixes.
+		if(iobus_iob_reset)
 			cpa_iot_user <= 0;
-		if(cpa_cono_set & iob[21])
-			cpa_iot_user <= 1;
-
-		if(ar_flag_set & ~ex_user)
-			cpa_iot_user <= mb[6];
-`else
+`endif
+		// DEC F-67 (166), Sep 1965, figures 4-13 and 8-5:
+		// IOB21 clears, IOB20 sets. Set-last for both bits is a
+		// model convention, not a qualified hardware priority.
 		if(cpa_cono_set & iob[21])
 			cpa_iot_user <= 0;
 		if(cpa_cono_set & iob[20])
 			cpa_iot_user <= 1;
+`ifdef FIX_USER_IOT
+		if(ar_flag_set & ~ex_user)
+			cpa_iot_user <= mb[6];
 `endif
 
 		if(cpa_cono_set & iob[22])
