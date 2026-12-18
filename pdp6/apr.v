@@ -1,4 +1,4 @@
-// two's complement of long dividend isn't taken correctly
+// The long-dividend carry ignores the redundant low-word sign bit.
 `define FIX_DS
 // USER IOT isn't implemented fully
 `define FIX_USER_IOT
@@ -2365,6 +2365,7 @@ module apr(
 	wire ds_div = ir_div & ir[6];
 	wire ds_divi = ir_div & ~ir[6];
 	wire dsf7_xor_mq0 = dsf7 ^ mq[0];
+	wire ds_low_zero = ar[1:35] == 0;
 
 	wire ds_clr;
 	wire dst0;
@@ -2435,7 +2436,7 @@ module apr(
 		.p(dst5a));
 	pa ds_pa10(.clk(clk), .reset(rst),
 `ifdef FIX_DS
-		.in(dst5a_D & ~ar_eq_0),
+		.in(dst5a_D & ~ds_low_zero),
 `else
 		.in(dst5a_D & ~ar_cry1),
 `endif
@@ -2445,7 +2446,7 @@ module apr(
 		.p(dst7));
 	pa ds_pa12(.clk(clk), .reset(rst),
 `ifdef FIX_DS
-		.in(dst5a_D & ar_eq_0),
+		.in(dst5a_D & ds_low_zero),
 `else
 		.in(dst5a_D & ar_cry1),
 `endif

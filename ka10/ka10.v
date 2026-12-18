@@ -2734,7 +2734,9 @@ if(pih)
 	wire dst5_del;
 	wire dst7;
 
-	wire div_low_zero_cond = ir[1] & ad_cry[1] | ~ir[0] & ad[8:35] == 0;
+	// Integer DIV carries across all 35 low-word magnitude bits.
+	// FDVL instead tests the 28-bit floating-point fraction.
+	wire div_low_zero_cond = ir[1] & ad_cry[1] | ~ir[1] & ad[8:35] == 0;
 	wire dsf7_XOR_br0 = dsf7 ^ br[0];
 
 	pa div_pa1(.clk(clk), .reset(reset),
